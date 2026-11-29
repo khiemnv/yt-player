@@ -8,12 +8,16 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   Grid,
+  IconButton,
   Paper,
   Snackbar,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import dayjs from "dayjs";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import ChamDiemDialog from "../components/LHL/ChamDiemDialog";
@@ -45,7 +49,8 @@ function getDay1Utc0Ms(date = new Date()) {
 
 function getConfigForKhoi(config, khoi) {
   const groupTagPattern = /\s*\{([^{}]+)\}\s*$/;
-  return config.reduce((filtered, item) => {
+  const dsBaiTap = Array.isArray(config) ? config : config?.dsBaiTap || [];
+  return dsBaiTap.reduce((filtered, item) => {
     if (item.no === 0) {
       filtered.push(item);
       return filtered;
@@ -80,7 +85,10 @@ export default function LHL() {
   const error = useAppSelector(selectLhlError);
 
   const [day1Utc0Ms, setDay1Utc0Ms] = useState(getDay1Utc0Ms);
-  const [chamDiemConfig, setChamDiemConfig] = useState([]);
+  const [chamDiemConfig, setChamDiemConfig] = useState({
+    dsBaiTap: [],
+    note: "",
+  });
   const [configLoading, setConfigLoading] = useState(true);
   const [configError, setConfigError] = useState("");
   const [khoaSinhDialog, setKhoaSinhDialog] = useState({
@@ -104,6 +112,7 @@ export default function LHL() {
     severity: "success",
     message: "",
   });
+  const [exerciseInfoOpen, setExerciseInfoOpen] = useState(false);
 
   useEffect(() => {
     if (!group || !owner) return;
@@ -264,6 +273,15 @@ export default function LHL() {
           <Typography variant="h4" fontWeight={700}>
             Chấm điểm
           </Typography>
+          <Tooltip title="Hướng dẫn và lợi ích bài tập">
+            <IconButton
+              color="primary"
+              aria-label="Hướng dẫn và lợi ích bài tập"
+              onClick={() => setExerciseInfoOpen(true)}
+            >
+              <InfoOutlinedIcon />
+            </IconButton>
+          </Tooltip>
           <Button
             variant="contained"
             onClick={() =>
@@ -373,6 +391,7 @@ export default function LHL() {
         onClose={closeScoreDialog}
         onSave={saveScore}
       />
+      {renderExerciseInfo(exerciseInfoOpen, setExerciseInfoOpen, chamDiemConfig)}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={3000}
@@ -385,3 +404,82 @@ export default function LHL() {
     </Box>
   );
 }
+function renderExerciseInfo(exerciseInfoOpen, setExerciseInfoOpen, chamDiemConfig) {
+  console.log(chamDiemConfig.note);
+  return (
+    <Dialog
+      open={exerciseInfoOpen}
+      onClose={() => setExerciseInfoOpen(false)}
+      fullWidth
+      maxWidth="md"
+    >
+      <DialogTitle>Hướng dẫn bài tập</DialogTitle>
+      <DialogContent dividers>
+        {!chamDiemConfig.dsBaiTap || chamDiemConfig.dsBaiTap.length === 0 ? (
+          <Typography color="text.secondary">
+            Chưa có hướng dẫn cho bài tập.
+          </Typography>
+        ) : (
+          <>
+            {chamDiemConfig.dsBaiTap.map((item, index) => (
+              <Box key={item.no}>
+                {index > 0 && <Divider sx={{ my: 2 }} />}
+                <Typography variant="subtitle1" fontWeight={700}>
+                  {item.no === 0
+                    ? item.content
+                    : `${item.no}. ${item.content
+                        .replace(/\s*\{[^{}]+\}\s*$/, "")
+                        .trim()}`}
+                </Typography>
+                {item.note && (
+                  <Box sx={{ mt: 1 }}>
+                    <Typography variant="body2" fontWeight={700}>
+                      Ghi chú
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ whiteSpace: "pre-line", mt: 0.5 }}
+                    >
+                      {item.note}
+                    </Typography>
+                  </Box>
+                )}
+                {item.benefit && (
+                  <Box sx={{ mt: 1 }}>
+                    <Typography variant="body2" fontWeight={700}>
+                      Lợi ích
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ whiteSpace: "pre-line", mt: 0.5 }}
+                    >
+                      {item.benefit}
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+            ))}
+            {chamDiemConfig.note && <Divider sx={{ my: 2 }} />}
+            {chamDiemConfig.note && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="subtitle1" fontWeight={700}>
+                  Ghi chú chung
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{ whiteSpace: "pre-line", mt: 0.5 }}
+                >
+                  {chamDiemConfig.note.replace(/\\n/g, "\n")}
+                </Typography>
+              </Box>
+            )}
+          </>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setExerciseInfoOpen(false)}>Đóng</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+

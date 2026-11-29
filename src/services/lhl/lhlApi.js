@@ -26,23 +26,30 @@ async function getLhlConfig() {
     }
 
     // [1. bai tap ...]
-    const dsBaiTap = configDoc.data().dsBaiTap;
-    if (!Array.isArray(dsBaiTap) || dsBaiTap.length === 0) {
-      throw new Error("LHL config dsBaiTap must be a non-empty array");
+    let raw = configDoc.data();
+    const {json, dsBaiTap, ...result} = raw;
+    if (json) {
+      result.dsBaiTap = JSON.parse(json);
     }
-
-    const result = dsBaiTap.map((item) => {
-      const match =
-        typeof item === "string" && item.match(/^(\d+)\.\s+(.+)$/);
-      if (!match || !match[2].trim()) {
-        throw new Error('Invalid LHL config item; expected a string like "1. Dậy sớm"');
+    else {
+      if (!Array.isArray(dsBaiTap) || dsBaiTap.length === 0) {
+        throw new Error("LHL config dsBaiTap must be a non-empty array");
       }
 
-      return {
-        no: Number(match[1]),
-        content: match[2].trim(),
-      };
-    });
+      result.dsBaiTap = dsBaiTap.map((item) => {
+        const match = typeof item === "string" && item.match(/^(\d+)\.\s+(.+)$/);
+        if (!match || !match[2].trim()) {
+          throw new Error(
+            'Invalid LHL config item; expected a string like "1. Dậy sớm"',
+          );
+        }
+
+        return {
+          no: Number(match[1]),
+          content: match[2].trim(),
+        };
+      });
+    }
     return { result };
   } catch (error) {
     return handleApiError("lhl.config.get", error);
