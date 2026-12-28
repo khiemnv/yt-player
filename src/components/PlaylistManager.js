@@ -15,10 +15,13 @@ import {
   Dialog,
   DialogContent,
   DialogActions,
+  DialogTitle,
   ListItem,
   Paper,
   Snackbar,
   Alert,
+  TextField,
+  InputAdornment,
 } from "@mui/material";
 import ShuffleIcon from "@mui/icons-material/Shuffle";
 import ReactPlayer from 'react-player'
@@ -73,6 +76,27 @@ function shuffleArray(array) {
   }
   return arr;
 }
+
+const secondsToTimeInput = (seconds) => {
+  const total = Math.max(0, Number(seconds) || 0);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  return [hours, minutes, secs]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+};
+
+const parseTimeInput = (value) => {
+  const parts = String(value).trim().split(":");
+  if (parts.length !== 3 || parts.some((part) => !/^\d+$/.test(part))) {
+    return null;
+  }
+  const [hours, minutes, seconds] = parts.map(Number);
+  if (minutes >= 60 || seconds >= 60) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+};
+
 function PlaylistManager({ playlistId }) {
   const navigate = useNavigate();
   const uid = useAppSelector(selectToken);
@@ -94,6 +118,8 @@ function PlaylistManager({ playlistId }) {
   }, [currentPlaylist]);
 
   const [editingIdx, setEditingIdx] = useState(null);
+  const [timeEditIdx, setTimeEditIdx] = useState(null);
+  const [timeForm, setTimeForm] = useState({ startTime: "", endTime: "" });
   const [playingVideo, setPlayingVideo] = useState(null);
   const [repeatAll, setRepeatAll] = useState(false);
   const [shuffle, setShuffle] = useState(false);
@@ -113,9 +139,75 @@ function PlaylistManager({ playlistId }) {
     setPlaylist((pl) => pl.filter((_, i) => i !== idx));
   };
 
+  const handleToggleRepeat = (idx) => {
+    const toggledRepeat = !playlist[idx]?.repeate;
+    const targetId = playlist[idx]?.id;
+    setPlaylist((items) =>
+      items.map((item, itemIdx) =>
+        itemIdx === idx ? { ...item, repeate: !item.repeate } : item,
+      ),
+    );
+    setPlayingVideo((current) =>
+      current?.id === targetId
+        ? { ...current, repeate: toggledRepeat }
+        : current,
+    );
+    setQueue((items) =>
+      items.map((item) =>
+        item.id === targetId ? { ...item, repeate: toggledRepeat } : item,
+      ),
+    );
+  };
+
+  const openTimeEditor = (idx) => {
+    const video = playlist[idx];
+    setTimeEditIdx(idx);
+    setTimeForm({
+      startTime: secondsToTimeInput(video?.startTime),
+      endTime: secondsToTimeInput(video?.endTime),
+    });
+  };
+
+  const getCurrentPlayerTime = () => {
+    const elementTime = playerRef.current?.currentTime;
+    return Number.isFinite(elementTime)
+      ? Math.max(0, Math.floor(elementTime))
+      : null;
+  };
+
+  const isTimeEditorForCurrentVideo =
+    timeEditIdx !== null &&
+    (playingVideo?.id === playlist[timeEditIdx]?.id ||
+      queue[queueIdx]?.id === playlist[timeEditIdx]?.id);
+
+  const setCurrentPlayerTime = (field) => {
+    const currentTime = getCurrentPlayerTime();
+    if (currentTime === null) return;
+    setTimeForm((current) => ({
+      ...current,
+      [field]: secondsToTimeInput(currentTime),
+    }));
+  };
+
+  const saveTimeEditor = () => {
+    if (timeEditIdx === null) return;
+    const startTime = parseTimeInput(timeForm.startTime);
+    const endTime = parseTimeInput(timeForm.endTime);
+    if (startTime === null || endTime === null) return;
+
+    setPlaylist((items) =>
+      items.map((item, idx) =>
+        idx === timeEditIdx ? { ...item, startTime, endTime } : item,
+      ),
+    );
+    setTimeEditIdx(null);
+  };
+
   const handlePlay = (video) => {
     setQueueIdx(null);
+    setQueue([]);
     setPlayingVideo(video);
+    setPlaying(true);
   }
 
   const moveItem = (from, to) => {
@@ -141,13 +233,15 @@ function PlaylistManager({ playlistId }) {
   const [playing, setPlaying] = useState(false);
 
   const nextOrStopOne = useCallback(() => {
-    if (playingVideo.repeate) {
-      playerRef.current.currentTime = (playingVideo.startTime || 0);
+    if (playingVideo?.repeate || repeatAll) {
+      setPlayingVideo((current) =>
+        current ? { ...current, count: (current.count || 0) + 1 } : current,
+      );
     } else {
       setPlayingVideo(null);
       setPlaying(false);
     }
-  }, [playingVideo]);
+  }, [playingVideo, repeatAll]);
 
   const onStopOne = useCallback(() => {
     console.log("Video ended");
@@ -156,10 +250,22 @@ function PlaylistManager({ playlistId }) {
 
   const handleStop = useCallback(() => {
     setPlayingVideo(null);
+    setQueueIdx(null);
+    setQueue([]);
     setPlaying(false);
   }, [])
 
   const stopAllOrNext = useCallback(() => {
+    const currentVideo = queue[queueIdx];
+    if (currentVideo?.repeate) {
+      setQueue((currentQueue) =>
+        currentQueue.map((video, idx) =>
+          idx === queueIdx ? { ...video, count: (video.count || 0) + 1 } : video,
+        ),
+      );
+      return;
+    }
+
     const nextIdx = queueIdx + 1;
     if (nextIdx >= queue.length) {
       if (repeatAll) {
@@ -362,6 +468,8 @@ function PlaylistManager({ playlistId }) {
                       onDelete={handleDelete}
                       onPlay={() => handlePlay(video)}
                       onStop={handleStop}
+                      onToggleRepeat={handleToggleRepeat}
+                      onEditTimes={openTimeEditor}
                       isPlaying={
                         video.id === playingVideo?.id ||
                         video.id === queue[queueIdx]?.id
@@ -416,6 +524,7 @@ function PlaylistManager({ playlistId }) {
         >
           {playingVideo !== null && (
             <PlayVideoBox
+              key={`single-${playingVideo.id}-${playingVideo.count || 0}`}
               playerRef={playerRef}
               video={playingVideo}
               onStop={onStopOne}
@@ -424,6 +533,7 @@ function PlaylistManager({ playlistId }) {
           )}
           {queueIdx !== null && queue[queueIdx] && (
             <PlayVideoBox
+              key={`queue-${queue[queueIdx].id}-${queueIdx}-${queue[queueIdx].count || 0}`}
               playerRef={playerRef}
               video={queue[queueIdx]}
               onStop={onStopAll}
@@ -432,7 +542,7 @@ function PlaylistManager({ playlistId }) {
         </Box>
       </Box>
 
-      {/* footter */}
+      {/* footer */}
       {/* playall, shuffle, repeat all */}
       <Box sx={{ p: 2 }}>
         <PlayMode
@@ -443,13 +553,15 @@ function PlaylistManager({ playlistId }) {
           shuffle={shuffle}
           setShuffle={setShuffle}
           isPlaying={playing}
-          onStop={() => {
-            setQueueIdx(null);
-            setPlaying(false);
-          }}
+          queue={queue}
+          queueIdx={queueIdx}
+          onStop={handleStop}
           onNext={() => {
             const nextIdx = queueIdx + 1;
             if (nextIdx >= queue.length) {
+              if (repeatAll && queue.length > 0) {
+                setQueueIdx(0);
+              }
               return;
             } else {
               setQueueIdx(nextIdx);
@@ -458,9 +570,9 @@ function PlaylistManager({ playlistId }) {
           onPrev={() => {
             const nextIdx = queueIdx - 1;
             if (nextIdx >= 0) {
-              return;
-            } else {
               setQueueIdx(nextIdx);
+            } else if (repeatAll && queue.length > 0) {
+              setQueueIdx(queue.length - 1);
             }
           }}
         />
@@ -483,6 +595,84 @@ function PlaylistManager({ playlistId }) {
           base={playlist[editingIdx]}
         />
       )}
+
+      <Dialog
+        open={timeEditIdx !== null}
+        onClose={() => setTimeEditIdx(null)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>Video time</DialogTitle>
+        <DialogContent sx={{ pt: "16px !important" }}>
+          <Stack spacing={2}>
+            <TextField
+              label="Start time"
+              value={timeForm.startTime}
+              onChange={(event) =>
+                setTimeForm((current) => ({
+                  ...current,
+                  startTime: event.target.value,
+                }))
+              }
+              placeholder="00:00:00"
+              helperText="Format: HH:mm:ss"
+              fullWidth
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Button
+                      size="small"
+                      disabled={!isTimeEditorForCurrentVideo}
+                      onClick={() => setCurrentPlayerTime("startTime")}
+                    >
+                      Current
+                    </Button>
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <TextField
+              label="End time"
+              value={timeForm.endTime}
+              onChange={(event) =>
+                setTimeForm((current) => ({
+                  ...current,
+                  endTime: event.target.value,
+                }))
+              }
+              placeholder="00:00:00"
+              helperText="Format: HH:mm:ss"
+              fullWidth
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Button
+                      size="small"
+                      disabled={!isTimeEditorForCurrentVideo}
+                      onClick={() => setCurrentPlayerTime("endTime")}
+                    >
+                      Current
+                    </Button>
+                  </InputAdornment>
+                ),
+              }}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTimeEditIdx(null)}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={saveTimeEditor}
+            disabled={
+              parseTimeInput(timeForm.startTime) === null ||
+              parseTimeInput(timeForm.endTime) === null
+            }
+          >
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* snackbar */}
       <Snackbar
@@ -529,8 +719,8 @@ export const PlayVideoBox = React.memo(function PlayVideoBox({ playerRef, video,
   const handlePlay = () => {
     console.log("PlayVideoBox started");
     const start = video.startTime
-    if (start) {
-      if (playerRef.current.currentTime < start) {
+    if (start && playerRef.current) {
+      if ((playerRef.current.currentTime || 0) < start) {
         playerRef.current.currentTime = start;
       }
     }
@@ -545,9 +735,12 @@ export const PlayVideoBox = React.memo(function PlayVideoBox({ playerRef, video,
     console.log("PlayVideoBox ended");
     onStop?.();
   }
-  const handleTimeUpdate = () => {
+  const handleTimeUpdate = (event) => {
     // Khi đạt đến end (nếu có), dừng video
-    if (video.endTime && playerRef.current.currentTime >= video.endTime) {
+    const currentTime =
+      event?.currentTarget?.currentTime ??
+      playerRef.current?.currentTime;
+    if (video.endTime && currentTime != null && currentTime >= video.endTime) {
       console.log("PlayVideoBox reached endTime");
       setPlaying(false);
       setSrc(null); // reset src
@@ -573,15 +766,20 @@ export const PlayVideoBox = React.memo(function PlayVideoBox({ playerRef, video,
       playing={playing}
       playsInline={true}
       muted={muted}
-      start={video.startTime}
-      end={video.endTime}
       controls
+      config={{
+        youtube: {
+          cc_load_policy: 0,
+          start: video.startTime || 0,
+          ...(video.endTime ? { end: video.endTime } : {}),
+        },
+      }}
       onPause={handlePause}
       onPlay={handlePlay}
       onEnded={handleEnd}
       onTimeUpdate={handleTimeUpdate}
       // Bắt đầu từ start
-      progressInterval={500} // kiểm tra mỗi 500ms
+      // progressInterval={500} // ReactPlayer 3 uses native media timeupdate
       // Để tự động seek đến start, có thể dùng hàm onReady
       onReady={handleReady}
       style={{ width: '100%', height: 'auto', aspectRatio: '16/9' }}
@@ -684,7 +882,9 @@ function PlayMode({
   onPrev,
   onNext,
   onStop,
-  isPlaying
+  isPlaying,
+  queue = [],
+  queueIdx
 }) {
 
   // Toggle handlers
@@ -709,7 +909,12 @@ function PlayMode({
         <span>
           <IconButton
             onClick={onPrev}
-            disabled={isEmpty || !isPlaying}
+            disabled={
+              isEmpty ||
+              !isPlaying ||
+              queue.length === 0 ||
+              (!repeatAll && (queueIdx == null || queueIdx <= 0))
+            }
             sx={{ border: "1px solid", borderColor: "divider" }}
             size="medium"
           >
@@ -729,10 +934,16 @@ function PlayMode({
       >
         Play All
       </Button> */}
-      <Tooltip title={isPlaying ? "Play All" : "Stop"}>
+      <Tooltip title={isPlaying ? "Stop" : "Play All"}>
         <span>
           <IconButton
-            onClick={() => isPlaying ? onStop() : startPlayAll(shuffle)}
+            onClick={() => {
+              if (isPlaying) {
+                onStop();
+              } else if (!isEmpty) {
+                startPlayAll(shuffle);
+              }
+            }}
             // disabled={isEmpty || !isPlaying}
             sx={{ border: "1px solid", borderColor: "divider" }}
             size="medium"
@@ -747,7 +958,13 @@ function PlayMode({
         <span>
           <IconButton
             onClick={onNext}
-            disabled={isEmpty || !isPlaying}
+            disabled={
+              isEmpty ||
+              !isPlaying ||
+              queue.length === 0 ||
+              (!repeatAll &&
+                (queueIdx == null || queueIdx >= queue.length - 1))
+            }
             sx={{ border: "1px solid", borderColor: "divider" }}
             size="medium"
           >

@@ -34,6 +34,8 @@ export function PlaylistItem({
   onDelete,
   onPlay,
   onStop,
+  onToggleRepeat,
+  onEditTimes,
   isPlaying,
 }) {
   const ref = useRef(null);
@@ -190,13 +192,27 @@ export function PlaylistItem({
 
 
         <Stack direction="row" spacing={0.75} flexWrap="wrap" alignItems="center">
-          <Chip label={`Start: ${formatSec(video.startTime)}`} size="small" variant="outlined" />
-          <Chip label={`End: ${formatSec(video.endTime)}`} size="small" variant="outlined" />
+          <Chip
+            label={`Start: ${formatSec(video.startTime)}`}
+            size="small"
+            variant="outlined"
+            onClick={() => onEditTimes?.(index)}
+            sx={{ cursor: "pointer" }}
+          />
+          <Chip
+            label={`End: ${formatSec(video.endTime)}`}
+            size="small"
+            variant="outlined"
+            onClick={() => onEditTimes?.(index)}
+            sx={{ cursor: "pointer" }}
+          />
           <Chip
             label={video.repeate ? "Repeat: On" : "Repeat: Off"}
             size="small"
             color={video.repeate ? "primary" : "default"}
             variant={video.repeate ? "filled" : "outlined"}
+            onClick={() => onToggleRepeat?.(index)}
+            sx={{ cursor: "pointer" }}
           />
           {false && isPlaying && (
             <Chip label="Playing" size="small" color="success" sx={{ fontWeight: 600 }} />

@@ -1,31 +1,40 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
-  Typography,
-  Paper,
   Button,
-  TextField,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  IconButton,
   Card,
+  CardActionArea,
   CardContent,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   Menu,
   MenuItem,
-  Grid,
-  Select,
-  InputLabel,
-  FormControl,
   Stack,
-  Collapse,
-  CardActionArea,
-  CardHeader,
-  CardActions,
+  TextField,
+  Typography,
+  FormControl,
+  InputLabel,
+  Select,
+  Chip,
+  InputAdornment,
+  Container,
 } from "@mui/material";
-import { Add, MoreVert } from "@mui/icons-material";
-
+import {
+  Add,
+  MoreVert,
+  Search,
+  LibraryMusicOutlined,
+  EditOutlined,
+  DeleteOutline,
+  CalendarTodayOutlined,
+} from "@mui/icons-material";
+import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
+import { useNavigate } from "react-router-dom";
 import {
   createPlaylist,
   getAllPlaylists,
@@ -41,247 +50,243 @@ import {
   selectAllPlaylists,
   setPlaylists,
 } from "../features/video/videoSlice";
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import dayjs from "dayjs";
-import { useNavigate } from "react-router-dom";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+
+const emptyForm = () => ({
+  title: "",
+  dateCreated: dayjs().valueOf(),
+  note: "",
+});
+
+const formatDate = (timestamp) => {
+  if (!timestamp) return "";
+  return dayjs(timestamp).format("MMM D, YYYY");
+};
 
 export default function PlaylistDashboard() {
   const playlists = useAppSelector(selectAllPlaylists);
+  const uid = useAppSelector(selectToken);
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState("");
   const [sortField, setSortField] = useState("dateCreated");
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
-  const navigate = useNavigate();
+  const [form, setForm] = useState(emptyForm);
 
-  const [form, setForm] = useState({
-    title: "",
-    dateCreated: Date.now(),
-    note: "",
-  });
-
-  const uid = useAppSelector(selectToken);
-  console.log("User ID:", uid);
-
-  const dispatch = useAppDispatch();
-
-  // ? Realtime listener
   useEffect(() => {
     const load = async () => {
       if (!uid) return;
-
       const { result } = await getAllPlaylists(uid);
-      console.log("Fetched playlists:", result);
-      if (result) {
-        dispatch(setPlaylists({ allPlaylists: result }));
-      } else {
-        console.error("Failed to fetch playlists for user ID:", uid);
-      }
+      if (result) dispatch(setPlaylists({ allPlaylists: result }));
     };
     load();
   }, [dispatch, uid]);
 
-  // ? Search + Sort
   const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
     return playlists
-      .filter((p) => p.title.toLowerCase().includes(search.toLowerCase()))
+      .filter((playlist) => playlist.title?.toLowerCase().includes(term))
+      .slice()
       .sort((a, b) => {
-        if (sortField === "title") {
-          return a.title.localeCompare(b.title);
-        }
-
-        const dateA = a.dateCreated || new Date(0);
-        const dateB = b.dateCreated || new Date(0);
-
-        return dateB - dateA;
+        if (sortField === "title") return (a.title || "").localeCompare(b.title || "");
+        return dayjs(b.dateCreated).valueOf() - dayjs(a.dateCreated).valueOf();
       });
   }, [playlists, search, sortField]);
-  console.log("Filtered playlists:", filtered);
 
   const handleSave = async () => {
-    if (!uid || !form.title) return;
-
+    if (!uid || !form.title.trim()) return;
     if (editing) {
-      // await updateDoc(doc(db, "users", uid, "playlists", editing), form);
-      const changes = {};
-      if (editing.title !== form.title) {
-        changes.title = form.title;
-      }
-      if (editing.note !== form.note) {
-        changes.note = form.note;
-      }
-      if (editing.dateCreated !== form.dateCreated) {
-        changes.dateCreated = form.dateCreated;
-      }
-
+      const changes = {
+        title: form.title,
+        dateCreated: form.dateCreated,
+        note: form.note,
+      };
       await updatePlaylist(editing.id, changes);
       dispatch(editPlaylist({ id: editing.id, changes }));
     } else {
-      try {
-        const { result, error } = await createPlaylist(uid, form);
-        if (error) {
-          throw new Error("Failed to create playlist: " + error);
-        }
-        // await addDoc(collection(db, "users", uid, "playlists"), form);
-        dispatch(addPlaylist({ playlist: result }));
-      } catch (ex) {
-        console.error("Failed to create playlist:", ex.message);
+      const { result, error } = await createPlaylist(uid, form);
+      if (error) {
+        console.error("Failed to create playlist:", error);
+        return;
       }
+      dispatch(addPlaylist({ playlist: result }));
     }
-
     setOpen(false);
     setEditing(null);
   };
 
   const handleDelete = async () => {
-    // await deleteDoc(doc(db, "users", uid, "playlists", selectedId));
     const { result } = await removePlaylist(selectedId);
-    if (result) {
-      dispatch(deletePlaylist({ playlistId: selectedId }));
-    } else {
-      console.error("Failed to delete playlist with ID:", selectedId);
-    }
+    if (result) dispatch(deletePlaylist({ playlistId: selectedId }));
+    setMenuAnchor(null);
+  };
+
+  const openCreate = () => {
+    setForm(emptyForm());
+    setEditing(null);
+    setOpen(true);
+  };
+
+  const openEdit = () => {
+    const playlist = playlists.find((item) => item.id === selectedId);
+    if (!playlist) return;
+    setForm({
+      title: playlist.title || "",
+      dateCreated: dayjs(playlist.dateCreated).valueOf(),
+      note: playlist.note || "",
+    });
+    setEditing(playlist);
+    setOpen(true);
     setMenuAnchor(null);
   };
 
   return (
-    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 1200, mx: "auto" }}>
-      {/* Header */}
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mb: 3 }}>
-        <Stack direction={"row"} spacing={2} alignContent={"center"}>
-          <Typography variant="h5" sx={{ flexGrow: 1 }}>
-            {"🎵 My Playlists"}
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<Add />}
-            onClick={() => {
-              setForm({ title: "", dateCreated: Date.now(), note: "" });
-              setEditing(null);
-              setOpen(true);
-            }}
-          >
-            Add
+    <Box sx={{ flex: 1, bgcolor: "#f6f7fb", minHeight: "100%" }}>
+      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          justifyContent="space-between"
+          alignItems={{ sm: "center" }}
+          spacing={2}
+          sx={{ mb: 4 }}
+        >
+          <Box>
+            <Typography variant="h4" fontWeight={800} letterSpacing="-0.03em">
+              Your playlists
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+              Organize videos and create your own listening queue.
+            </Typography>
+          </Box>
+          <Button variant="contained" startIcon={<Add />} onClick={openCreate} sx={{ alignSelf: { xs: "stretch", sm: "center" } }}>
+            New playlist
           </Button>
         </Stack>
 
-        <TextField
-          size="small"
-          placeholder="Search..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        <FormControl size="small">
-          <InputLabel>Sort</InputLabel>
-          <Select
-            value={sortField}
-            label="Sort"
-            onChange={(e) => setSortField(e.target.value)}
-          >
-            <MenuItem value="dateCreated">Date</MenuItem>
-            <MenuItem value="name">Name</MenuItem>
-          </Select>
-        </FormControl>
-
-      </Box>
-
-      {/* Playlist Cards */}
-      <Grid container spacing={2}>
-        {filtered.map((p) => (
-          <Grid item xs={12} sm={6} md={4} key={p.id}>
-          <Card
-            key={p.id}
-            sx={{
-              position: "relative",
-              // cursor: "pointer",
-              // "&:hover": { boxShadow: 6 },
-              maxWidth: 420
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1.5}
+          sx={{
+            mb: 3,
+            p: 1.5,
+            borderRadius: 3,
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          <TextField
+            fullWidth
+            size="small"
+            placeholder="Search playlists"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search color="action" />
+                </InputAdornment>
+              ),
             }}
-          >
-            <CardHeader
-              title={
-                <Typography
-                  variant="h6"
-                  sx={{
-                    cursor: "pointer",
-                    "&:hover": { textDecoration: "underline" },
-                  }}
-                  onClick={() => navigate(`/playlists/${p.id}`)}
-                >
-                  {p.title}
-                </Typography>
-              }
-              subheader={formatDate(p.dateCreated)}
-              action={
+          />
+          <FormControl size="small" sx={{ minWidth: { xs: "100%", sm: 170 } }}>
+            <InputLabel>Sort by</InputLabel>
+            <Select value={sortField} label="Sort by" onChange={(event) => setSortField(event.target.value)}>
+              <MenuItem value="dateCreated">Newest</MenuItem>
+              <MenuItem value="title">Name</MenuItem>
+            </Select>
+          </FormControl>
+        </Stack>
+
+        {filtered.length === 0 ? (
+          <Box sx={{ textAlign: "center", py: 8, borderRadius: 4, border: "1px dashed", borderColor: "divider" }}>
+            <LibraryMusicOutlined sx={{ fontSize: 52, color: "text.disabled", mb: 1 }} />
+            <Typography variant="h6" fontWeight={700}>
+              {search ? "No playlists found" : "No playlists yet"}
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+              {search ? "Try a different search term." : "Create one to start organizing videos."}
+            </Typography>
+            {!search && <Button variant="outlined" startIcon={<Add />} onClick={openCreate}>Create playlist</Button>}
+          </Box>
+        ) : (
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 2.5 }}>
+            {filtered.map((playlist) => (
+              <Card
+                key={playlist.id}
+                elevation={0}
+                sx={{
+                  position: "relative",
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 3,
+                  overflow: "hidden",
+                  transition: "transform .18s ease, box-shadow .18s ease",
+                  "&:hover": { transform: "translateY(-3px)", boxShadow: "0 12px 28px rgba(30,41,59,.10)" },
+                }}
+              >
+                <CardActionArea onClick={() => navigate(`/playlists/${playlist.id}`)} sx={{ alignItems: "stretch" }}>
+                  <Box sx={{ height: 88, bgcolor: "#edf0ff", display: "flex", alignItems: "center", px: 2.5 }}>
+                    <LibraryMusicOutlined sx={{ fontSize: 42, color: "#5965d8" }} />
+                  </Box>
+                  <CardContent sx={{ minHeight: 126 }}>
+                    <Typography variant="h6" fontWeight={750} noWrap>{playlist.title}</Typography>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mt: 1, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: 40 }}
+                    >
+                      {playlist.note || "No description"}
+                    </Typography>
+                    <Chip
+                      size="small"
+                      icon={<CalendarTodayOutlined />}
+                      label={formatDate(playlist.dateCreated)}
+                      variant="outlined"
+                      sx={{ mt: 1.5 }}
+                    />
+                  </CardContent>
+                </CardActionArea>
                 <IconButton
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenuAnchor(e.currentTarget);
-                    setSelectedId(p.id);
+                  aria-label="Playlist actions"
+                  onClick={(event) => {
+                    setMenuAnchor(event.currentTarget);
+                    setSelectedId(playlist.id);
                   }}
+                  sx={{ position: "absolute", top: 8, right: 8, bgcolor: "rgba(255,255,255,.92)" }}
                 >
                   <MoreVert />
                 </IconButton>
-              }
-            />
+              </Card>
+            ))}
+          </Box>
+        )}
+      </Container>
 
-            <NoteCard p={p} navigate={navigate}></NoteCard>
-          </Card></Grid>
-        ))}
-      </Grid>
-
-      {/* Action Menu */}
-      <Menu
-        anchorEl={menuAnchor}
-        open={Boolean(menuAnchor)}
-        onClose={() => setMenuAnchor(null)}
-      >
-        <MenuItem
-          onClick={() => {
-            const p = playlists.find((x) => x.id === selectedId);
-            setForm(p);
-            setEditing(p);
-            setOpen(true);
-            setMenuAnchor(null);
-          }}
-        >
-          Edit
-        </MenuItem>
-        <MenuItem onClick={handleDelete}>Delete</MenuItem>
+      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+        <MenuItem onClick={openEdit}><EditOutlined sx={{ mr: 1 }} /> Edit</MenuItem>
+        <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}><DeleteOutline sx={{ mr: 1 }} /> Delete</MenuItem>
       </Menu>
 
-      {/* Dialog */}
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth>
-        <DialogTitle>{editing ? "Edit Playlist" : "Add Playlist"}</DialogTitle>
-        <DialogContent sx={{ mt: 1 }}>
+      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 750 }}>{editing ? "Edit playlist" : "New playlist"}</DialogTitle>
+        <DialogContent sx={{ pt: "16px !important" }}>
           <TextField
             fullWidth
             label="Title"
             value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            onChange={(event) => setForm({ ...form, title: event.target.value })}
             sx={{ mb: 2 }}
           />
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <DatePicker
-              label="Date Created"
+              label="Date created"
               format="DD/MM/YYYY"
               value={form.dateCreated ? dayjs(form.dateCreated) : null}
-              onChange={(newValue) =>
-                setForm({
-                  ...form,
-                  dateCreated: newValue ? newValue.toISOString() : null,
-                })
-              }
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  sx: { mb: 2 },
-                },
-              }}
+              onChange={(value) => setForm({ ...form, dateCreated: value ? value.valueOf() : null })}
+              slotProps={{ textField: { fullWidth: true, sx: { mb: 2 } } }}
             />
           </LocalizationProvider>
           <TextField
@@ -290,75 +295,16 @@ export default function PlaylistDashboard() {
             rows={5}
             label="Note"
             value={form.note}
-            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            onChange={(event) => setForm({ ...form, note: event.target.value })}
           />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
           <Button onClick={() => setOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleSave}>
-            Save
+          <Button variant="contained" onClick={handleSave} disabled={!form.title.trim()}>
+            {editing ? "Save changes" : "Create playlist"}
           </Button>
         </DialogActions>
       </Dialog>
     </Box>
-  );
-}
-
-const formatDate = (timestamp) => {
-  if (!timestamp) return "";
-
-  const date = new Date(timestamp);
-  return date.toLocaleDateString("en-GB");
-
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = date.getFullYear();
-
-  return `${day}/${month}/${year}`;
-};
-const toInputDate = (timestamp) => {
-  if (!timestamp) return "";
-
-  const date = new Date(timestamp);
-  return date.toLocaleDateString("en-GB");
-
-  return date.toISOString().split("T")[0];
-};
-
-function NoteCard({ p, navigate }) {
-  const [expanded, setExpanded] = useState(false);
-  const isLong = p.note?.length > 120;
-  const COLLAPSED_HEIGHT = 60;
-  return (
-    <CardContent>
-      {/* ✅ NOTE (NO NAVIGATION) */}
-      <Collapse in={expanded} collapsedSize={COLLAPSED_HEIGHT}>
-        <Typography
-          variant="body2"
-          sx={{
-            whiteSpace: "pre-line",
-            wordBreak: "break-word",
-          }}
-        >
-          {p.note}
-        </Typography>
-      </Collapse>
-
-      {/* ✅ SHOW MORE / LESS */}
-      {isLong && (
-        <IconButton
-          size="small"
-          sx={{ mt: 0.5, px: 0, textTransform: "none" }}
-          onClick={() => setExpanded((prev) => !prev)}
-        >
-          <ExpandMoreIcon
-            sx={{
-              transform: expanded ? "rotate(180deg)" : "rotate(0deg)",
-              transition: "0.2s",
-            }}
-          />
-        </IconButton>
-      )}
-    </CardContent>
   );
 }

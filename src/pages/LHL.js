@@ -18,6 +18,8 @@ import {
   Typography,
 } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import PersonAddAlt1OutlinedIcon from "@mui/icons-material/PersonAddAlt1Outlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import dayjs from "dayjs";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import ChamDiemDialog from "../components/LHL/ChamDiemDialog";
@@ -267,55 +269,79 @@ export default function LHL() {
   if (configError) return <Alert severity="error">{configError}</Alert>;
 
   return (
-    <Box sx={{ minHeight: "100vh", py: 4 }}>
-      <Container maxWidth="lg">
-        <Stack spacing={2} direction="row" alignItems="center" sx={{ mb: 2 }}>
-          <Typography variant="h4" fontWeight={700}>
-            Chấm điểm
-          </Typography>
-          <Tooltip title="Hướng dẫn và lợi ích bài tập">
-            <IconButton
-              color="primary"
-              aria-label="Hướng dẫn và lợi ích bài tập"
-              onClick={() => setExerciseInfoOpen(true)}
-            >
-              <InfoOutlinedIcon />
-            </IconButton>
-          </Tooltip>
-          <Button
-            variant="contained"
-            onClick={() =>
-              setKhoaSinhDialog({ open: true, mode: "create", item: null })
-            }
+    <Box sx={{ minHeight: "100%", flex: 1, bgcolor: "#f6f7fb" }}>
+      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+        <Box sx={{ mb: 3, bgcolor: "transparent" }}>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            justifyContent="space-between"
+            alignItems={{ sm: "center" }}
+            spacing={2}
           >
-            Add
-          </Button>
-        </Stack>
-        {/* <Typography variant="body1" color="text.secondary" mb={3}>
-          Thêm, chỉnh sửa và theo dõi điểm trên lịch tháng.
-        </Typography> */}
-        <Box mb={3}>
-            <LocalizationProvider dateAdapter={AdapterDayjs}>
-              <DatePicker
-                label="Chọn tháng"
-                value={dayjs(day1Utc0Ms)}
-                views={["year", "month"]}
-                openTo="month"
-                onChange={(month) => {
-                  if (month) {
-                    setDay1Utc0Ms(Date.UTC(month.year(), month.month(), 1));
-                  }
-                }}
-                slotProps={{
-                  textField: { size: "small", sx: { minWidth: 180 } },
-                }}
-              />
-            </LocalizationProvider>
+            <Box>
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Typography variant="h4" fontWeight={800} letterSpacing="-0.03em">
+                  Chấm điểm khóa sinh
+                </Typography>
+                <Tooltip title="Hướng dẫn và lợi ích bài tập">
+                  <IconButton
+                    aria-label="Hướng dẫn và lợi ích bài tập"
+                    onClick={() => setExerciseInfoOpen(true)}
+                    sx={{
+                      width: 36,
+                      height: 36,
+                      color: "primary.main",
+                      bgcolor: "rgba(89,101,216,.10)",
+                      border: "1px solid",
+                      borderColor: "rgba(89,101,216,.18)",
+                      "&:hover": {
+                        bgcolor: "rgba(89,101,216,.16)",
+                        transform: "translateY(-1px)",
+                      },
+                      transition: "all .18s ease",
+                    }}
+                  >
+                    <InfoOutlinedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+              <Typography color="text.secondary" sx={{ mt: 0.75 }}>
+                Theo dõi bài tập và điểm rèn luyện theo tháng.
+              </Typography>
+            </Box>
+            <Button
+              variant="contained"
+              startIcon={<PersonAddAlt1OutlinedIcon />}
+              onClick={() =>
+                setKhoaSinhDialog({ open: true, mode: "create", item: null })
+              }
+              sx={{ alignSelf: { xs: "stretch", sm: "center" }, whiteSpace: "nowrap" }}
+            >
+              Thêm khóa sinh
+            </Button>
+          </Stack>
         </Box>
+        <Stack direction="row" alignItems="center" spacing={1} mb={3}>
+          <CalendarMonthOutlinedIcon color="action" />
+          <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <DatePicker
+              label="Chọn tháng"
+              value={dayjs(day1Utc0Ms)}
+              views={["year", "month"]}
+              openTo="month"
+              onChange={(month) => {
+                if (month) setDay1Utc0Ms(Date.UTC(month.year(), month.month(), 1));
+              }}
+              slotProps={{ textField: { size: "small", sx: { minWidth: 180, bgcolor: "white" } } }}
+            />
+          </LocalizationProvider>
+        </Stack>
         {dsKhoaSinh.length === 0 ? (
-          <Paper variant="outlined" sx={{ textAlign: "center", p: 2 }}>
+          <Paper variant="outlined" sx={{ textAlign: "center", py: 7, borderRadius: 4, bgcolor: "background.paper" }}>
+            <PersonAddAlt1OutlinedIcon sx={{ fontSize: 52, color: "text.disabled", mb: 1 }} />
+            <Typography variant="h6" fontWeight={700}>Chưa có khóa sinh nào</Typography>
             <Typography color="text.secondary">
-              Chưa có khóa sinh nào. Hãy thêm thông tin ở trên.
+              Thêm khóa sinh để bắt đầu theo dõi điểm theo tháng.
             </Typography>
           </Paper>
         ) : (
@@ -405,7 +431,6 @@ export default function LHL() {
   );
 }
 function renderExerciseInfo(exerciseInfoOpen, setExerciseInfoOpen, chamDiemConfig) {
-  console.log(chamDiemConfig.note);
   return (
     <Dialog
       open={exerciseInfoOpen}

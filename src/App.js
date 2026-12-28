@@ -50,6 +50,9 @@ function App() {
 
   const theme = createTheme({
     spacing: isMobile ? 4 : 8,
+    typography: {
+      fontFamily: '"Noto Sans", "Segoe UI", Arial, sans-serif',
+    },
     components: {
       MuiCard: { // Target the Card component
         styleOverrides: {

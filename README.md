@@ -1,85 +1,94 @@
-# Getting Started with Create React App
+# yt-player
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Ứng dụng web React cho playlist YouTube cá nhân, phát video theo đoạn và quản lý hoạt động chấm điểm LHL.
 
-## Available Scripts
+## Chức năng chính
 
-In the project directory, you can run:
+### Playlist
 
-### `npm start`
+- Tạo, sửa, tìm kiếm, sắp xếp và xóa playlist.
+- Mở trang chi tiết để xem và quản lý danh sách video.
+- Thêm URL YouTube, đặt tên, chọn thời điểm bắt đầu/kết thúc và tùy chọn phát lặp.
+- Sắp xếp lại video bằng kéo thả, phát một video hoặc phát toàn bộ danh sách.
+- Trộn thứ tự, lặp toàn bộ playlist, chuyển bài trước/sau và lưu thay đổi.
+- Sao chép playlist để tạo một bản khác.
+- Giao diện playlist được thiết kế theo dạng thẻ, có trạng thái rỗng, tìm kiếm và menu tác vụ rõ ràng.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+### LHL
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+- Quản lý danh sách khóa sinh: thêm, sửa và xóa.
+- Chọn tháng và theo dõi điểm trên lịch theo từng khóa sinh.
+- Mở từng ngày để chấm điểm các bài tập được cấu hình theo khối.
+- Xem hướng dẫn, ghi chú và lợi ích của từng bài tập trong hộp thoại thông tin.
+- Trang LHL dùng bố cục trang sáng, phần tiêu đề trong suốt, nút thông tin bên cạnh tiêu đề và các vùng nội dung được phân cấp rõ ràng.
 
-### `npm test`
+### Các trang khác
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+- Đăng nhập và phân quyền người dùng.
+- Trang Tu Mùa Hạ (TMH) nếu tài khoản có quyền truy cập.
+- Thanh điều hướng đáp ứng desktop/mobile.
 
-### `npm run build`
+## Tài liệu thiết kế
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+- [Thiết kế LHL](DESIGN_LHL.md)
+- [Thiết kế YT Player](DESIGN_YT_PLAYER.md)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Công nghệ
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+- React 19 và React Router.
+- Material UI và MUI X Date Pickers.
+- Redux Toolkit.
+- Firebase Authentication/Firestore hoặc Firebase Emulator.
+- react-player và react-dnd.
 
-### `npm run eject`
+## Cài đặt
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Yêu cầu Node.js và npm.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
-
-# firebase
-
-## run simulator
-
+```bash
+npm install
+npm run dev
 ```
+
+Script `dev` chạy ứng dụng với cấu hình `.env.dev`.
+
+Tạo hoặc cập nhật file môi trường `.env`/`.env.dev` với các giá trị của Firebase project:
+
+```dotenv
+REACT_APP_API=
+REACT_APP_APP_TITLE=yt-app
+REACT_APP_FIREBASE_API_KEY=
+REACT_APP_FIREBASE_AUTH_DOMAIN=
+REACT_APP_FIREBASE_PROJECT_ID=
+REACT_APP_FIREBASE_STORAGE_BUCKET=
+REACT_APP_FIREBASE_MESSAGING_SENDER_ID=
+REACT_APP_FIREBASE_APP_ID=
+REACT_APP_FIREBASE_MEASUREMENT_ID=
+REACT_APP_USE_EMU=yes
+REACT_APP_GRP=
+```
+
+Không commit khóa hoặc thông tin nhạy cảm thực tế vào repository.
+
+## Firebase Emulator
+
+Khởi động emulator kèm dữ liệu import/export:
+
+```bash
 firebase emulators:start --import fd_data --export-on-exit
 ```
 
-## deploy
+## Build và deploy
 
+```bash
+npm run build
+firebase login
+firebase deploy --only hosting
 ```
+
+Hoặc:
+
+```bash
 firebase login:add
 firebase deploy --only hosting
 ```
