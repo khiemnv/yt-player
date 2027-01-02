@@ -5,11 +5,43 @@ Tài liệu thiết kế riêng cho các trang quản lý playlist và phát vid
 ## Triết lý thiết kế
 
 - Giao diện Material UI, responsive và ưu tiên thao tác trực tiếp.
+- Layout toàn ứng dụng dùng flex column với chiều cao viewport; header/AppBar cố định, phần body fill và các content container tự scroll.
+- Trang dashboard chia rõ title bar, filter bar và content area; playlist được hiển thị bằng card grid và content cuộn riêng.
+- Trang chi tiết playlist chia hai vùng: playlist panel bên trái và play area ở giữa.
+- Playlist panel gồm title bar, danh sách video có scroll và row “Add video” cuối danh sách.
+- Title bar playlist dùng Select để chuyển nhanh giữa các playlist; nút Edit details, Save/Clone và Add video được đặt cạnh title.
+- Play area tự căn giữa player theo chiều ngang và dọc, player giữ tỷ lệ 16:9 và giới hạn kích thước.
+- Footer điều khiển được căn 3 vùng: toggle playlist bên trái, transport controls ở giữa, Shuffle/Repeat bên phải.
+- Accent chính của playlist/detail đồng bộ dashboard là `#5965d8`; nền trang `#f6f7fb`/`#f6f7f9`, panel `#ffffff`, border `#dfe3e8`.
+- AppBar responsive chiếm full width, không shrink và body còn lại fill phần viewport còn trống.
 - Khoảng cách, đường viền, bo góc và bóng nhẹ tạo phân cấp mà không làm mất tập trung vào nội dung.
-- Danh sách playlist dùng thẻ và khu vực tìm kiếm/sắp xếp để duyệt nhanh.
-- Trang phát ưu tiên điều khiển video, danh sách queue và trạng thái đang phát rõ ràng.
 - Các trạng thái loading, lỗi, danh sách rỗng và menu tác vụ được hiển thị gần ngữ cảnh sử dụng.
 - Font chính là Noto Sans với Segoe UI/Arial làm font dự phòng để hỗ trợ đầy đủ ký tự tiếng Việt.
+
+## Bố cục theo trang
+
+### Playlist Dashboard
+
+- Root dashboard có chiều cao đầy đủ và overflow ẩn.
+- Container có chiều cao đầy đủ, dùng flex column.
+- Title bar và filter bar không scroll.
+- Content area `flex: 1`, `minHeight: 0`, `overflowY: auto`.
+- Card grid tự co theo chiều rộng bằng `repeat(auto-fill, minmax(260px, 1fr))`.
+- Create/Edit dùng chung `PlaylistFormDialog`.
+
+### Playlist Detail
+
+- Playlist panel desktop có chiều rộng tối đa khoảng 500px, fill chiều cao content.
+- Playlist panel mobile dùng chiều cao giới hạn; danh sách bên trong tự scroll.
+- Title bar cao 64px, dùng Select thay TextField để chuyển playlist.
+- Danh sách item có scroll riêng; row Add video nằm cuối danh sách.
+- Play area fill phần còn lại và căn player vào giữa.
+- Footer controls cố định ở đáy content theo bố cục 3 vùng.
+
+### LHL
+
+- Root page có `height: 100%`, `minHeight: 0`, `overflowY: auto`.
+- Container có chiều cao tối thiểu/full để nội dung khóa sinh cuộn trong page body.
 
 ## Quy ước triển khai
 
@@ -86,8 +118,9 @@ Tài liệu thiết kế riêng cho các trang quản lý playlist và phát vid
 - `PlaylistManager` là trang/quản lý trung tâm của một playlist: nạp dữ liệu playlist, quản lý danh sách video đang sửa, điều khiển phát đơn/phát toàn bộ và lưu/clone.
 - `PlaylistItem` chịu hiển thị từng video, kéo thả thứ tự và các thao tác play/edit/delete.
 - `VideoModal` chịu thêm/sửa URL, tiêu đề, thời gian bắt đầu/kết thúc và chế độ lặp.
-- `PlaylistTitle` hiển thị tiêu đề/ghi chú của playlist.
-- `PlayMode` cung cấp prev/play-stop/next và toggle shuffle/repeat.
+- `PlaylistFormDialog` dùng chung cho Create/Edit playlist ở Dashboard và Edit details ở Playlist Detail.
+- `PlaylistTitle` render title bar gồm Select chuyển playlist, nút Save/Clone, nút Edit details và các action liên quan.
+- `PlayMode` cung cấp toggle playlist, prev/play-stop/next và toggle shuffle/repeat theo bố cục footer 3 vùng.
 - `PlayVideoBox` bọc `ReactPlayer`, tự set source/playing/mute và chuyển trạng thái kết thúc về `PlaylistManager`.
 
 ### State chính
@@ -98,7 +131,9 @@ Tài liệu thiết kế riêng cho các trang quản lý playlist và phát vid
 - `queue` và `queueIdx`: danh sách phát toàn bộ và vị trí hiện tại.
 - `repeatAll`, `shuffle`, `playing`: cấu hình play-all và trạng thái điều khiển.
 - `editingIdx`, `addVideoOpen`: trạng thái form thêm/sửa.
-- `showPlaylist`: bật/tắt danh sách bên trái.
+- `showPlaylist`: bật/tắt danh sách bên trái từ footer.
+- `playlistEditOpen`: điều khiển dialog Edit playlist chung.
+- `allPlaylists`: danh sách dùng để render Select chuyển playlist.
 - `sb`: thông báo success/error/warning.
 - `playerRef`: truy cập ref của player để seek và kiểm tra thời lượng.
 
@@ -107,11 +142,13 @@ Tài liệu thiết kế riêng cho các trang quản lý playlist và phát vid
 1. Nạp `currentPlaylist.videos`, parse JSON thành `originalPlaylist`, sau đó tạo bản làm việc có `id` nội bộ.
 2. Người dùng thêm/sửa/xóa/sắp xếp video trong `playlist`.
 3. `isPlaylistChanged` so sánh với `originalPlaylist`; chỉ owner mới có thể lưu, người không sở hữu thấy nút clone.
-4. Phát một video đặt `queueIdx = null` và `playingVideo = video`.
-5. Play-all đặt queue; shuffle tạo queue bằng Fisher-Yates; `queueIdx = 0`.
-6. Khi video kết thúc, play đơn kiểm tra repeat của video; play-all chuyển sang phần tử kế tiếp hoặc lặp/restart theo `repeatAll`.
-7. End time được kiểm tra trong progress/time update; đến mốc kết thúc thì dừng source và gọi callback kết thúc.
-8. Lưu gửi danh sách đã bỏ `id` qua `extractVideos`; clone sao chép playlist hiện tại với danh sách làm việc mới.
+4. Chuyển playlist qua Select điều hướng sang route playlist mới và reset state phát/chỉnh sửa cũ.
+5. Edit details dùng dialog chung để sửa title/dateCreated/note.
+6. Phát một video đặt `queueIdx = null` và `playingVideo = video`.
+7. Play-all đặt queue; shuffle tạo queue bằng Fisher-Yates; `queueIdx = 0`.
+8. Khi video kết thúc, play đơn kiểm tra repeat của video; play-all chuyển sang phần tử kế tiếp hoặc lặp/restart theo `repeatAll`.
+9. End time được kiểm tra trong progress/time update; đến mốc kết thúc thì dừng source và gọi callback kết thúc.
+10. Lưu gửi danh sách đã bỏ `id` qua `extractVideos`; clone sao chép playlist hiện tại với danh sách làm việc mới.
 
 ### Cấu hình video hiện tại
 
