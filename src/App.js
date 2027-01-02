@@ -83,11 +83,17 @@ function App() {
 
   return (
     <ThemeProvider theme={theme}>
-      <ResponsiveAppBar />
-
-      <Box sx={{ display: "flex", flexDirection: "column", height: "50vh", flexGrow: 1 }}>
-        {/* <Header /> */}
-        <main style={{ minHeight: "50vh", display: "flex", flexGrow: 1 }}>
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100vh",
+          minHeight: 0,
+          overflow: "hidden",
+        }}
+      >
+        <ResponsiveAppBar />
+        <main style={{ display: "flex", flexGrow: 1, minHeight: 0, overflow: "hidden" }}>
           <Routes>
             <Route path="/" element={<PlaylistDashboard />} />
             <Route path="/playlists/:id" element={<PlaylistDetail />} />
@@ -96,7 +102,6 @@ function App() {
             <Route path="/lhl" element={<LHL />} />
           </Routes>
         </main>
-        {/* <Footer /> */}
       </Box>
     </ThemeProvider>
   );

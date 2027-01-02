@@ -5,15 +5,10 @@ import {
   Card,
   CardActionArea,
   CardContent,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Menu,
   MenuItem,
   Stack,
-  TextField,
   Typography,
   FormControl,
   InputLabel,
@@ -21,6 +16,7 @@ import {
   Chip,
   InputAdornment,
   Container,
+  TextField,
 } from "@mui/material";
 import {
   Add,
@@ -31,8 +27,6 @@ import {
   DeleteOutline,
   CalendarTodayOutlined,
 } from "@mui/icons-material";
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
 import {
@@ -50,12 +44,7 @@ import {
   selectAllPlaylists,
   setPlaylists,
 } from "../features/video/videoSlice";
-
-const emptyForm = () => ({
-  title: "",
-  dateCreated: dayjs().valueOf(),
-  note: "",
-});
+import PlaylistFormDialog from "../components/PlaylistFormDialog";
 
 const formatDate = (timestamp) => {
   if (!timestamp) return "";
@@ -73,7 +62,6 @@ export default function PlaylistDashboard() {
   const [sortField, setSortField] = useState("dateCreated");
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
-  const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
     const load = async () => {
@@ -95,16 +83,11 @@ export default function PlaylistDashboard() {
       });
   }, [playlists, search, sortField]);
 
-  const handleSave = async () => {
-    if (!uid || !form.title.trim()) return;
+  const handleSave = async (form) => {
+    if (!uid) return;
     if (editing) {
-      const changes = {
-        title: form.title,
-        dateCreated: form.dateCreated,
-        note: form.note,
-      };
-      await updatePlaylist(editing.id, changes);
-      dispatch(editPlaylist({ id: editing.id, changes }));
+      await updatePlaylist(editing.id, form);
+      dispatch(editPlaylist({ id: editing.id, changes: form }));
     } else {
       const { result, error } = await createPlaylist(uid, form);
       if (error) {
@@ -124,7 +107,6 @@ export default function PlaylistDashboard() {
   };
 
   const openCreate = () => {
-    setForm(emptyForm());
     setEditing(null);
     setOpen(true);
   };
@@ -132,19 +114,32 @@ export default function PlaylistDashboard() {
   const openEdit = () => {
     const playlist = playlists.find((item) => item.id === selectedId);
     if (!playlist) return;
-    setForm({
-      title: playlist.title || "",
-      dateCreated: dayjs(playlist.dateCreated).valueOf(),
-      note: playlist.note || "",
-    });
     setEditing(playlist);
     setOpen(true);
     setMenuAnchor(null);
   };
 
   return (
-    <Box sx={{ flex: 1, bgcolor: "#f6f7fb", minHeight: "100%" }}>
-      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+    <Box
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        height: "100%",
+        overflow: "hidden",
+        bgcolor: "#f6f7fb",
+      }}
+    >
+      <Container
+        maxWidth="lg"
+        sx={{
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          py: { xs: 3, md: 4 },
+          overflow: "hidden",
+        }}
+      >
         <Stack
           direction={{ xs: "column", sm: "row" }}
           justifyContent="space-between"
@@ -169,7 +164,8 @@ export default function PlaylistDashboard() {
           direction={{ xs: "column", sm: "row" }}
           spacing={1.5}
           sx={{
-            mb: 3,
+            mb: 2,
+            flexShrink: 0,
             p: 1.5,
             borderRadius: 3,
             bgcolor: "background.paper",
@@ -200,6 +196,14 @@ export default function PlaylistDashboard() {
           </FormControl>
         </Stack>
 
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            pr: 0.5,
+          }}
+        >
         {filtered.length === 0 ? (
           <Box sx={{ textAlign: "center", py: 8, borderRadius: 4, border: "1px dashed", borderColor: "divider" }}>
             <LibraryMusicOutlined sx={{ fontSize: 52, color: "text.disabled", mb: 1 }} />
@@ -212,7 +216,7 @@ export default function PlaylistDashboard() {
             {!search && <Button variant="outlined" startIcon={<Add />} onClick={openCreate}>Create playlist</Button>}
           </Box>
         ) : (
-          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 2.5 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 2.5, pb: 2 }}>
             {filtered.map((playlist) => (
               <Card
                 key={playlist.id}
@@ -263,6 +267,7 @@ export default function PlaylistDashboard() {
             ))}
           </Box>
         )}
+        </Box>
       </Container>
 
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
@@ -270,41 +275,12 @@ export default function PlaylistDashboard() {
         <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}><DeleteOutline sx={{ mr: 1 }} /> Delete</MenuItem>
       </Menu>
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontWeight: 750 }}>{editing ? "Edit playlist" : "New playlist"}</DialogTitle>
-        <DialogContent sx={{ pt: "16px !important" }}>
-          <TextField
-            fullWidth
-            label="Title"
-            value={form.title}
-            onChange={(event) => setForm({ ...form, title: event.target.value })}
-            sx={{ mb: 2 }}
-          />
-          <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <DatePicker
-              label="Date created"
-              format="DD/MM/YYYY"
-              value={form.dateCreated ? dayjs(form.dateCreated) : null}
-              onChange={(value) => setForm({ ...form, dateCreated: value ? value.valueOf() : null })}
-              slotProps={{ textField: { fullWidth: true, sx: { mb: 2 } } }}
-            />
-          </LocalizationProvider>
-          <TextField
-            fullWidth
-            multiline
-            rows={5}
-            label="Note"
-            value={form.note}
-            onChange={(event) => setForm({ ...form, note: event.target.value })}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 3 }}>
-          <Button onClick={() => setOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleSave} disabled={!form.title.trim()}>
-            {editing ? "Save changes" : "Create playlist"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <PlaylistFormDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        playlist={editing}
+        onSave={handleSave}
+      />
     </Box>
   );
 }

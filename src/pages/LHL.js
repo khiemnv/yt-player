@@ -269,8 +269,22 @@ export default function LHL() {
   if (configError) return <Alert severity="error">{configError}</Alert>;
 
   return (
-    <Box sx={{ minHeight: "100%", flex: 1, bgcolor: "#f6f7fb" }}>
-      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        height: "100%",
+        overflowY: "auto",
+        bgcolor: "#f6f7fb",
+      }}
+    >
+      <Container
+        maxWidth="lg"
+        sx={{
+          py: { xs: 3, md: 5 },
+          minHeight: "100%",
+        }}
+      >
         <Box sx={{ mb: 3, bgcolor: "transparent" }}>
           <Stack
             direction={{ xs: "column", sm: "row" }}

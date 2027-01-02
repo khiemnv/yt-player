@@ -197,8 +197,8 @@ export function ResponsiveAppBar() {
   const handleClose = () => setPlayingVideo(null);
 
   return (
-    <AppBar position="static">
-      <Container maxWidth="xl">
+    <AppBar position="static" sx={{ flexShrink: 0 }}>
+      <Container maxWidth={false} sx={{ width: "100%", px: { xs: 1.5, sm: 2 } }}>
         <Toolbar disableGutters>
           {icons}
           {/* menu */}

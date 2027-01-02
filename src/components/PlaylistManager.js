@@ -22,6 +22,8 @@ import {
   Alert,
   TextField,
   InputAdornment,
+  Select,
+  MenuItem,
 } from "@mui/material";
 import ShuffleIcon from "@mui/icons-material/Shuffle";
 import ReactPlayer from 'react-player'
@@ -30,7 +32,12 @@ import VideoModal from "./VideoModal";
 import SaveIcon from "@mui/icons-material/Save";
 import { createPlaylist, updatePlaylist } from "../services/search/videoApi";
 import { useSelector } from "react-redux";
-import { addPlaylist, editPlaylist, makeSelectPlaylistById } from "../features/video/videoSlice";
+import {
+  addPlaylist,
+  editPlaylist,
+  makeSelectPlaylistById,
+  selectAllPlaylists,
+} from "../features/video/videoSlice";
 import AddIcon from "@mui/icons-material/Add";
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import RepeatIcon from "@mui/icons-material/Repeat";
@@ -39,12 +46,14 @@ import SkipNextIcon from "@mui/icons-material/SkipNext";
 import StopIcon from "@mui/icons-material/Stop";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import EditIcon from "@mui/icons-material/Edit";
 import CloseIcon from '@mui/icons-material/Close';
 import Linkify from 'linkify-react';
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { selectToken } from "../features/auth/authSlice";
 import { Navigate, useNavigate } from "react-router-dom";
 import ListIcon from '@mui/icons-material/List';
+import PlaylistFormDialog from "./PlaylistFormDialog";
 
 const isPlaylistChanged = (a = [], b = []) => {
   // console.log("isPlaylistChanged")
@@ -101,6 +110,7 @@ function PlaylistManager({ playlistId }) {
   const navigate = useNavigate();
   const uid = useAppSelector(selectToken);
   const dispatch = useAppDispatch();
+  const allPlaylists = useSelector(selectAllPlaylists);
   const selectPlaylist = useMemo(makeSelectPlaylistById, []);
   const currentPlaylist = useSelector(state =>
     selectPlaylist(state, playlistId)
@@ -108,14 +118,42 @@ function PlaylistManager({ playlistId }) {
 
   const [originalPlaylist, setOriginalPlaylist] = useState([]);
   const [playlist, setPlaylist] = useState([]);
+  const [playlistTitle, setPlaylistTitle] = useState("");
+  const [originalPlaylistTitle, setOriginalPlaylistTitle] = useState("");
 
   useEffect(() => {
-    if (currentPlaylist && currentPlaylist.videos) {
-      const videoList = JSON.parse(currentPlaylist.videos);
-      setOriginalPlaylist(videoList);
-      setPlaylist(videoList.map(element => ({ ...element, id: crypto.randomUUID() })));
+    setEditingIdx(null);
+    setTimeEditIdx(null);
+    setPlayingVideo(null);
+    setPlaying(false);
+    setQueue([]);
+    setQueueIdx(null);
+
+    if (!currentPlaylist) {
+      setOriginalPlaylist([]);
+      setPlaylist([]);
+      setPlaylistTitle("");
+      setOriginalPlaylistTitle("");
+      return;
     }
-  }, [currentPlaylist]);
+
+    let videoList = [];
+    try {
+      videoList = currentPlaylist.videos
+        ? JSON.parse(currentPlaylist.videos)
+        : [];
+    } catch (error) {
+      console.error("Failed to parse playlist videos:", error);
+    }
+
+    setOriginalPlaylist(videoList);
+    setPlaylist(videoList.map((element) => ({
+      ...element,
+      id: crypto.randomUUID(),
+    })));
+    setPlaylistTitle(currentPlaylist.title || "");
+    setOriginalPlaylistTitle(currentPlaylist.title || "");
+  }, [currentPlaylist, playlistId]);
 
   const [editingIdx, setEditingIdx] = useState(null);
   const [timeEditIdx, setTimeEditIdx] = useState(null);
@@ -300,11 +338,13 @@ function PlaylistManager({ playlistId }) {
   const isMobile = useMediaQuery('(max-width:600px)');
   const handleSavePlaylist = async () => {
     const changes = {
-      videos: extractVideos(playlist)
+      videos: extractVideos(playlist),
+      title: playlistTitle.trim(),
     }
     const { result, error } = await updatePlaylist(playlistId, changes);
     if (result) {
       dispatch(editPlaylist({ id:playlistId, changes }));
+      setOriginalPlaylistTitle(playlistTitle.trim());
       setSb({success: "Playlist saved successfully!"});
     } else {
       setSb({error: `Failed to save playlist: ${error}`});
@@ -337,123 +377,98 @@ function PlaylistManager({ playlistId }) {
   ])
 
   const isDirty = useMemo(
-    () => isPlaylistChanged(playlist, originalPlaylist),
-    [playlist, originalPlaylist]
+    () =>
+      isPlaylistChanged(playlist, originalPlaylist) ||
+      playlistTitle.trim() !== originalPlaylistTitle,
+    [playlist, originalPlaylist, playlistTitle, originalPlaylistTitle]
   );
   const [showPlaylist, setShowPlaylist] = useState(true);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [playlistEditOpen, setPlaylistEditOpen] = useState(false);
+
+  const handleEditPlaylist = async (changes) => {
+    const { result, error } = await updatePlaylist(playlistId, changes);
+    if (result) {
+      dispatch(editPlaylist({ id: playlistId, changes }));
+      setPlaylistTitle(changes.title);
+      setOriginalPlaylistTitle(changes.title);
+      setPlaylistEditOpen(false);
+      setSb({ success: "Playlist updated successfully!" });
+    } else {
+      setSb({ error: `Failed to update playlist: ${error}` });
+    }
+  };
   return (
     <Box
       sx={{
         display: "flex",
         width: "100%",
+        height: "100%",
+        minHeight: 0,
         flexDirection: "column",
+        bgcolor: "#f6f7f9",
+        color: "#1f2933",
       }}
     >
-      {/* title */}
+      {/* content */}
       <Box
         sx={{
-          p: 2,
           display: "flex",
-          alignItems: "center",
-          gap: 1,
+          flexGrow: 1,
+          minHeight: 0,
+          minWidth: 0,
+          flexDirection: isMobile ? "column" : "row",
+          alignItems: "stretch",
+          bgcolor: "#f6f7f9",
         }}
       >
-        {/* Save Playlist| Clone */}
-        {currentPlaylist.owner !== uid ? (
-          <Tooltip title={"Clone Playlist"}>
-            <span>
-              <IconButton
-                color="primary"
-                onClick={handleClonePlaylist}
-                sx={{
-                  border: "1px solid",
-                  borderColor: "primary.main",
-                }}
-              >
-                <ContentCopyIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-        ) : (
-          <Tooltip title={isDirty ? "Save Playlist" : "No changes"}>
-            <span>
-              <IconButton
-                color="primary"
-                onClick={handleSavePlaylist}
-                disabled={!isDirty}
-                sx={{
-                  border: "1px solid",
-                  borderColor: isDirty ? "primary.main" : "divider",
-                }}
-              >
-                <SaveIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-        )}
-
-        {/* show hide playlist */}
-        {
-          <Tooltip title={showPlaylist ? "Hide Playlist" : "Show Playlist"}>
-            <span>
-              <IconButton
-                color={showPlaylist?"primary":"divider"}
-                onClick={()=>setShowPlaylist(!showPlaylist)}
-                sx={{
-                  border: "1px solid",
-                  borderColor: showPlaylist ? "primary.main" : "divider",
-                }}
-              >
-                <ListIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-        }
-
-        <PlaylistTitle currentPlaylist={currentPlaylist} />
-      </Box>
-
-      {/* body layout
-      +---------+----------+
-      |playlist | play area| 
-      +---------+----------+
-      */}
-      <Box
-        display="flex"
-        flexGrow={1}
-        flexDirection={isMobile ? "column" : "row"}
-        sx={{
-          minWidth: "300px",
-          minHeight: "300px",
-          maxWidth: isMobile ? "100vw" : "100vw",
-          justifyContent: isMobile ? "center" : "flex-start",
-          alignItems: isMobile ? "center" : "flex-start",
-        }}
-      >
-        {/* playlist control bar */}
         {showPlaylist && <Box
           sx={{
-            maxWidth: isMobile ? "100%" : "500px",
-            minWidth: "300px",
-            flexGrow: isMobile ? 10 : 0,
+            width: isMobile ? "100%" : "min(42vw, 500px)",
+            minWidth: isMobile ? 0 : "320px",
+            maxWidth: "500px",
             display: "flex",
             flexDirection: "column",
-            overflow: "auto",
+            flexShrink: 0,
+            bgcolor: "#ffffff",
+            borderRight: isMobile ? 0 : "1px solid",
+            borderBottom: isMobile ? "1px solid" : 0,
+            borderColor: "#dfe3e8",
+            height: isMobile ? "44vh" : "100%",
+            minHeight: 0,
+            alignSelf: "stretch",
+            overflow: "hidden",
           }}
         >
+          {/* playlist title bar */}
+          <PlaylistTitle
+            currentPlaylist={currentPlaylist}
+            title={playlistTitle}
+            infoOpen={infoOpen}
+            setInfoOpen={setInfoOpen}
+            isOwner={currentPlaylist.owner === uid}
+            isDirty={isDirty}
+            onSave={handleSavePlaylist}
+            onClone={handleClonePlaylist}
+            onEditPlaylist={() => setPlaylistEditOpen(true)}
+            playlists={allPlaylists}
+            onSelectPlaylist={(id) => navigate(`/playlists/${id}`)}
+          />
           <Box
             sx={{
               display: "flex",
               flexGrow: 1,
-              minHeight: "200px",
-              overflowY: "scroll",
-              p: 0,
+              minHeight: 0,
+              overflowY: "auto",
+              px: 1.5,
+              py: 1,
             }}
           >
             <DndProvider backend={HTML5Backend}>
               <Container
                 sx={{
                   p: 0,
+                  minWidth: 0,
                 }}
               >
                 {/* videos list với drag-and-drop, edit, delete, play */}
@@ -482,44 +497,65 @@ function PlaylistManager({ playlistId }) {
                     sx={{
                       mb: 1,
                       px: 2,
-                      py: 1.5,
+                      py: 1,
                       display: "flex",
                       alignItems: "center",
-                      justifyContent: "center",
-                      gap: 2,
-                      border: "1px solid #e0e0e0",
-                      backgroundColor: "background.paper",
-                      transition: "all 0.2s ease",
+                      justifyContent: "flex-start",
+                      gap: 1.25,
+                      border: "1px dashed",
+                      borderColor: "#d5dae0",
+                      bgcolor: "#ffffff",
+                      borderRadius: 2,
+                      cursor: "pointer",
+                      transition: "all 160ms ease",
+                      "&:hover": {
+                        borderColor: "#5965d8",
+                        bgcolor: "#edf0ff",
+                      },
                     }}
+                    onClick={() => setAddVideoOpen(true)}
                   >
-                    {/* Add Video */}
-                    <Tooltip title="Add Video">
-                      <IconButton
-                        color="primary"
-                        onClick={() => setAddVideoOpen(true)}
-                        sx={{
-                          border: "1px solid",
-                          borderColor: "divider",
-                        }}
-                      >
-                        <AddIcon />
-                      </IconButton>
-                    </Tooltip>
+                    <Box
+                      sx={{
+                        width: 36,
+                        height: 36,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                        borderRadius: 2,
+                        bgcolor: "#edf0ff",
+                        color: "#5965d8",
+                      }}
+                    >
+                      <AddIcon fontSize="small" />
+                    </Box>
+                    <Typography
+                      variant="subtitle2"
+                      sx={{ color: "#5965d8", fontWeight: 650 }}
+                    >
+                      Add video
+                    </Typography>
                   </ListItem>
                 </List>
               </Container>
             </DndProvider>
           </Box>
+
         </Box>}
 
         {/* play area  */}
         <Box
           sx={{
             display: "flex",
-            flexGrow: 10,
+            flexGrow: 1,
+            minWidth: 0,
+            minHeight: 0,
             alignItems: "center",
             justifyContent: "center",
-            p: 2,
+            p: { xs: 1.5, sm: 2 },
+            overflow: "hidden",
+            alignSelf: "stretch",
           }}
         >
           {playingVideo !== null && (
@@ -542,9 +578,23 @@ function PlaylistManager({ playlistId }) {
         </Box>
       </Box>
 
+      <PlaylistFormDialog
+        open={playlistEditOpen}
+        onClose={() => setPlaylistEditOpen(false)}
+        playlist={currentPlaylist}
+        onSave={handleEditPlaylist}
+      />
+
       {/* footer */}
-      {/* playall, shuffle, repeat all */}
-      <Box sx={{ p: 2 }}>
+      <Box
+        sx={{
+          px: { xs: 1.5, sm: 2.5 },
+          py: 1,
+          borderTop: "1px solid #dfe3e8",
+          bgcolor: "#ffffff",
+          boxShadow: "0 -4px 18px rgba(15, 23, 42, 0.06)",
+        }}
+      >
         <PlayMode
           startPlayAll={startPlayAll}
           playlist={playlist}
@@ -555,6 +605,10 @@ function PlaylistManager({ playlistId }) {
           isPlaying={playing}
           queue={queue}
           queueIdx={queueIdx}
+          showPlaylist={showPlaylist}
+          setShowPlaylist={setShowPlaylist}
+          hasNote={Boolean(currentPlaylist.note)}
+          onShowNote={() => setInfoOpen(true)}
           onStop={handleStop}
           onNext={() => {
             const nextIdx = queueIdx + 1;
@@ -754,71 +808,170 @@ export const PlayVideoBox = React.memo(function PlayVideoBox({ playerRef, video,
   }
 
   return <Box sx={{
-    // m: 2,
     display: "flex",
     flexDirection: "column",
-    width: "100%"
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+    height: "100%",
+    minWidth: 0,
+    minHeight: 0,
+    overflow: "hidden",
   }}>
-    {/* <Typography variant="h6">Now Playing</Typography> */}
-    <ReactPlayer
-      ref={playerRef}
-      src={src}
-      playing={playing}
-      playsInline={true}
-      muted={muted}
-      controls
-      config={{
-        youtube: {
-          cc_load_policy: 0,
-          start: video.startTime || 0,
-          ...(video.endTime ? { end: video.endTime } : {}),
-        },
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: "960px",
+        maxHeight: "100%",
+        aspectRatio: "16 / 9",
+        minWidth: 0,
       }}
-      onPause={handlePause}
-      onPlay={handlePlay}
-      onEnded={handleEnd}
-      onTimeUpdate={handleTimeUpdate}
-      // Bắt đầu từ start
-      // progressInterval={500} // ReactPlayer 3 uses native media timeupdate
-      // Để tự động seek đến start, có thể dùng hàm onReady
-      onReady={handleReady}
-      style={{ width: '100%', height: 'auto', aspectRatio: '16/9' }}
-    />
+    >
+      <ReactPlayer
+        ref={playerRef}
+        src={src}
+        playing={playing}
+        playsInline={true}
+        muted={muted}
+        controls
+        config={{
+          youtube: {
+            cc_load_policy: 0,
+            start: video.startTime || 0,
+            ...(video.endTime ? { end: video.endTime } : {}),
+          },
+        }}
+        onPause={handlePause}
+        onPlay={handlePlay}
+        onEnded={handleEnd}
+        onTimeUpdate={handleTimeUpdate}
+        onReady={handleReady}
+        style={{ width: "100%", height: "100%" }}
+      />
+    </Box>
   </Box>;
 })
-function PlaylistTitle({ currentPlaylist }) {
-  const [infoOpen, setInfoOpen] = useState(false);
+function PlaylistTitle({
+  currentPlaylist,
+  title,
+  infoOpen,
+  setInfoOpen,
+  isOwner,
+  isDirty,
+  onSave,
+  onClone,
+  onEditPlaylist,
+  playlists,
+  onSelectPlaylist,
+}) {
 
-  return <><Box
-    sx={{
-      display: "flex",
-      alignItems: "center",
-      gap: 1,
-      m: 2
-    }}
-  >
-    {currentPlaylist?.note && (
-      <Tooltip
-        title={"Note"}
+  return <>
+    <Box
+      sx={{
+        flexShrink: 0,
+        minWidth: 0,
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        px: { xs: 1.5, sm: 2 },
+        height: 64,
+        py: 0,
+        borderBottom: "1px solid #dfe3e8",
+        bgcolor: "#ffffff",
+      }}
+    >
+      <Select
+        value={title ? currentPlaylist.id : ""}
+        onChange={(event) => onSelectPlaylist(event.target.value)}
+        variant="standard"
+        displayEmpty
+        aria-label="Chọn playlist"
+        sx={{
+          minWidth: 0,
+          flexGrow: 1,
+          fontSize: { xs: "1.125rem", sm: "1.25rem" },
+          fontWeight: 650,
+          "& .MuiSelect-select": {
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            py: 0.25,
+          },
+          "&:before": { borderBottomColor: "transparent" },
+          "&:hover:not(.Mui-disabled):before": { borderBottomColor: "#5965d8" },
+          "&:after": { borderBottomColor: "#5965d8" },
+        }}
       >
-        <span>
+        {playlists.map((playlist) => (
+          <MenuItem key={playlist.id} value={playlist.id}>
+            {playlist.title || "Untitled playlist"}
+          </MenuItem>
+        ))}
+      </Select>
+
+      {isOwner && (
+        <Tooltip title="Edit playlist details">
           <IconButton
-            onClick={() => setInfoOpen(true)}
+            onClick={onEditPlaylist}
+            size="small"
             sx={{
+              flexShrink: 0,
+              width: 32,
+              height: 32,
               border: "1px solid",
-              borderColor: "divider"
+              borderColor: "#5965d8",
+              borderRadius: 2,
+              color: "#5965d8",
             }}
           >
-            <InfoOutlinedIcon />
+            <EditIcon fontSize="small" />
           </IconButton>
-        </span>
-      </Tooltip>
-    )}
+        </Tooltip>
+      )}
 
-    <Typography variant="h4">
-      {currentPlaylist?.title || "Playlist Manager"}
-    </Typography>
-  </Box>
+      {isOwner ? (
+        <Tooltip title={isDirty ? "Save Playlist" : "No changes"}>
+          <span>
+            <IconButton
+              color="primary"
+              onClick={onSave}
+              disabled={!isDirty}
+              size="small"
+              sx={{
+                flexShrink: 0,
+                width: 32,
+                height: 32,
+                border: "1px solid",
+                borderColor: isDirty ? "#5965d8" : "divider",
+                borderRadius: 2,
+                bgcolor: isDirty ? "#edf0ff" : "transparent",
+              }}
+            >
+              <SaveIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+      ) : (
+        <Tooltip title="Clone Playlist">
+          <IconButton
+            color="primary"
+            onClick={onClone}
+            size="small"
+            sx={{
+              flexShrink: 0,
+              width: 32,
+              height: 32,
+              border: "1px solid",
+              borderColor: "#5965d8",
+              borderRadius: 2,
+            }}
+          >
+            <ContentCopyIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+
+    </Box>
     <Dialog
   open={infoOpen}
   onClose={() => setInfoOpen(false)}
@@ -884,7 +1037,11 @@ function PlayMode({
   onStop,
   isPlaying,
   queue = [],
-  queueIdx
+  queueIdx,
+  showPlaylist,
+  setShowPlaylist,
+  hasNote,
+  onShowNote,
 }) {
 
   // Toggle handlers
@@ -892,18 +1049,60 @@ function PlayMode({
   const handleRepeatToggle = () => setRepeatAll(!repeatAll);
 
   const isEmpty = useMemo(() => !playlist || playlist.length === 0, [playlist]);
-  return <Stack
-    direction="row"
-    spacing={2}
-    alignItems="center"
-  // justifyContent={"space-between"}
+  const controlButtonSx = {
+    width: 36,
+    height: 36,
+    border: 0,
+    borderRadius: "50%",
+    bgcolor: "transparent",
+    color: "#4b5563",
+    transition: "color 120ms ease, background-color 120ms ease",
+    "&:not(.Mui-disabled):hover": {
+      bgcolor: "#edf0ff",
+      color: "#5965d8",
+    },
+  };
 
+  return <Box
+    sx={{
+      display: "grid",
+      gridTemplateColumns: "1fr auto 1fr",
+      alignItems: "center",
+      gap: 1,
+      width: "100%",
+    }}
   >
+    <Stack direction="row" spacing={0.25} alignItems="center" justifyContent="flex-start">
+      <Tooltip title={showPlaylist ? "Ẩn playlist" : "Hiện playlist"}>
+        <IconButton
+          onClick={() => setShowPlaylist((visible) => !visible)}
+          aria-label={showPlaylist ? "Ẩn playlist" : "Hiện playlist"}
+          sx={{
+            ...controlButtonSx,
+            color: showPlaylist ? "#5965d8" : "#4b5563",
+          }}
+          size="small"
+        >
+          <ListIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
 
-    {/* Left: Transport controls */}
-    <Stack direction="row" spacing={1} alignItems="center">
+      {hasNote && (
+        <Tooltip title="Note">
+          <IconButton
+            onClick={onShowNote}
+            aria-label="Xem note playlist"
+            sx={controlButtonSx}
+            size="small"
+          >
+            <InfoOutlinedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
 
+    </Stack>
 
+    <Stack direction="row" spacing={0.25} alignItems="center" justifyContent="center">
       {/* Prev */}
       <Tooltip title="Previous">
         <span>
@@ -915,7 +1114,7 @@ function PlayMode({
               queue.length === 0 ||
               (!repeatAll && (queueIdx == null || queueIdx <= 0))
             }
-            sx={{ border: "1px solid", borderColor: "divider" }}
+            sx={controlButtonSx}
             size="medium"
           >
             <SkipPreviousIcon />
@@ -945,7 +1144,18 @@ function PlayMode({
               }
             }}
             // disabled={isEmpty || !isPlaying}
-            sx={{ border: "1px solid", borderColor: "divider" }}
+            sx={{
+              ...controlButtonSx,
+              width: 40,
+              height: 40,
+              border: 0,
+              color: "common.white",
+              bgcolor: "#5965d8",
+              boxShadow: "none",
+              "&:not(.Mui-disabled):hover": {
+                bgcolor: "#4854c5",
+              },
+            }}
             size="medium"
           >
             {isPlaying ? <StopIcon /> : <PlayArrowIcon />}
@@ -965,7 +1175,7 @@ function PlayMode({
               (!repeatAll &&
                 (queueIdx == null || queueIdx >= queue.length - 1))
             }
-            sx={{ border: "1px solid", borderColor: "divider" }}
+            sx={controlButtonSx}
             size="medium"
           >
             <SkipNextIcon />
@@ -974,8 +1184,7 @@ function PlayMode({
       </Tooltip>
     </Stack>
 
-    {/* Right: Modes */}
-    <Stack direction="row" spacing={1} alignItems="center">
+    <Stack direction="row" spacing={0.25} alignItems="center" justifyContent="flex-end">
       {/* Shuffle toggle */}
       <Tooltip title={shuffle ? "Shuffle: On" : "Shuffle: Off"}>
         <ToggleButton
@@ -985,13 +1194,22 @@ function PlayMode({
           disabled={isEmpty}
           size="small"
           sx={{
-            px: 1.25,
-            borderRadius: 2,
+            minWidth: 36,
+            width: 36,
+            height: 36,
+            px: 0,
+            border: 0,
+            borderRadius: "50%",
+            bgcolor: "transparent",
+            color: "#4b5563",
+            "&:hover": {
+              bgcolor: "#edf0ff",
+              color: "#5965d8",
+            },
             "&.Mui-selected": {
-              bgcolor: "primary.50",
-              borderColor: "primary.light",
-              color: "primary.main",
-              "&:hover": { bgcolor: "primary.100" },
+              bgcolor: "transparent",
+              color: "#5965d8",
+              "&:hover": { bgcolor: "#edf0ff" },
             },
           }}
         >
@@ -1008,13 +1226,22 @@ function PlayMode({
           disabled={isEmpty}
           size="small"
           sx={{
-            px: 1.25,
-            borderRadius: 2,
+            minWidth: 36,
+            width: 36,
+            height: 36,
+            px: 0,
+            border: 0,
+            borderRadius: "50%",
+            bgcolor: "transparent",
+            color: "#4b5563",
+            "&:hover": {
+              bgcolor: "#edf0ff",
+              color: "#5965d8",
+            },
             "&.Mui-selected": {
-              bgcolor: "success.50",
-              borderColor: "success.light",
-              color: "success.main",
-              "&:hover": { bgcolor: "success.100" },
+              bgcolor: "transparent",
+              color: "#5965d8",
+              "&:hover": { bgcolor: "#edf0ff" },
             },
           }}
         >
@@ -1055,6 +1282,6 @@ function PlayMode({
         checked={repeatAll}
         onChange={e => setRepeatAll(e.target.checked)} />}
       label="Lặp lại toàn bộ playlist" /> */}
-  </Stack>;
+  </Box>;
 }
 

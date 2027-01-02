@@ -15,6 +15,7 @@ import {
   Divider,
   Snackbar,
   Alert,
+  ListItemIcon,
 } from "@mui/material";
 
 import EditIcon from "@mui/icons-material/Edit";
@@ -131,15 +132,18 @@ export function PlaylistItem({
         display: "flex",
         alignItems: "center",
         gap: 2,
-        border: isPlaying ? "2px solid #2e7d32" : "1px solid #e0e0e0",
-        backgroundColor: isPlaying ? "#e8f5e9" : "background.paper",
+        border: isPlaying ? "2px solid #5965d8" : "1px solid #dfe3e8",
+        backgroundColor: isPlaying ? "#edf0ff" : "#ffffff",
+        color: "#1f2933",
         transition: "all 0.2s ease",
-        maxWidth: "100%"
+        maxWidth: "100%",
+        borderRadius: 1.5,
+        boxShadow: "0 4px 14px rgba(15, 23, 42, 0.08)",
       }}
     >
       {/* Drag handle */}
       <DragIndicatorIcon
-        sx={{ cursor: "grab", color: "text.secondary" }}
+        sx={{ cursor: "grab", color: "#94a3b8" }}
       />
 
       {/* Video info */}
@@ -175,13 +179,13 @@ export function PlaylistItem({
               flex: "1 1 auto",
               minWidth: 0,
               fontWeight: 600,
-              color: isPlaying ? "success.dark" : "text.primary",
+              color: isPlaying ? "#5965d8" : "#1f2933",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
               cursor: "pointer",              // <- để người dùng thấy có thể click
               userSelect: "none",             // tránh bôi đen
-              "&:hover": { textDecoration: "underline" }, // feedback thị giác
+              "&:hover": { color: "#5965d8" }, // feedback thị giác
               // maxWidth: "250px"
             }}
           >
@@ -197,14 +201,14 @@ export function PlaylistItem({
             size="small"
             variant="outlined"
             onClick={() => onEditTimes?.(index)}
-            sx={{ cursor: "pointer" }}
+            sx={{ cursor: "pointer", color: "#4b5563", borderColor: "#d5dae0" }}
           />
           <Chip
             label={`End: ${formatSec(video.endTime)}`}
             size="small"
             variant="outlined"
             onClick={() => onEditTimes?.(index)}
-            sx={{ cursor: "pointer" }}
+            sx={{ cursor: "pointer", color: "#4b5563", borderColor: "#d5dae0" }}
           />
           <Chip
             label={video.repeate ? "Repeat: On" : "Repeat: Off"}
@@ -212,7 +216,12 @@ export function PlaylistItem({
             color={video.repeate ? "primary" : "default"}
             variant={video.repeate ? "filled" : "outlined"}
             onClick={() => onToggleRepeat?.(index)}
-            sx={{ cursor: "pointer" }}
+            sx={{
+              cursor: "pointer",
+              color: video.repeate ? "#071014" : "#4b5563",
+              borderColor: video.repeate ? "#5965d8" : "#d5dae0",
+              bgcolor: video.repeate ? "#5965d8" : "transparent",
+            }}
           />
           {false && isPlaying && (
             <Chip label="Playing" size="small" color="success" sx={{ fontWeight: 600 }} />
@@ -285,7 +294,18 @@ export function PlaylistItem({
 
         {/* Menu */}
         <Tooltip title="Tùy chọn" arrow>
-          <IconButton onClick={openMenu} size="small" sx={{ ml: 0.5 }}>
+          <IconButton
+            onClick={openMenu}
+            size="small"
+            aria-label="Video options"
+            sx={{
+              ml: 0.5,
+              border: "1px solid",
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              "&:hover": { bgcolor: "action.hover" },
+            }}
+          >
             <MoreVertIcon />
           </IconButton>
         </Tooltip>
@@ -296,15 +316,57 @@ export function PlaylistItem({
           onClose={closeMenu}
           anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
           transformOrigin={{ vertical: "top", horizontal: "right" }}
+          slotProps={{
+            paper: {
+              sx: {
+                minWidth: 210,
+                mt: 1,
+                borderRadius: 3,
+                border: "1px solid",
+                borderColor: "#dfe3e8",
+                bgcolor: "#ffffff",
+                color: "#1f2933",
+                boxShadow: "0 12px 32px rgba(15, 23, 42, 0.14)",
+              },
+            },
+            list: {
+              "aria-label": "Video options",
+              sx: { py: 1, bgcolor: "#ffffff" },
+            },
+          }}
         >
-          <MenuItem onClick={handleEdit}>
-            <EditIcon fontSize="small" style={{ marginRight: 8 }} />
-            Edit
+          <MenuItem onClick={handleEdit} sx={{ px: 2, py: 1, gap: 1.5 }}>
+            <ListItemIcon sx={{ minWidth: "32px !important", color: "primary.main" }}>
+              <EditIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText
+              primary="Edit video"
+              secondary="Change URL or details"
+              slotProps={{ primary: { fontSize: 14, fontWeight: 600 } }}
+            />
           </MenuItem>
-          <Divider />
-          <MenuItem onClick={handleDel} sx={{ color: "error.main" }}>
-            <DeleteIcon fontSize="small" style={{ marginRight: 8 }} />
-            Delete
+          <Divider sx={{ my: 0.75 }} />
+          <MenuItem
+            onClick={handleDel}
+            sx={{
+              px: 2,
+              py: 1,
+              gap: 1.5,
+              color: "error.main",
+              "&:hover": { bgcolor: "error.50" },
+            }}
+          >
+            <ListItemIcon sx={{ minWidth: "32px !important", color: "inherit" }}>
+              <DeleteIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText
+              primary="Delete video"
+              secondary="Remove from playlist"
+              slotProps={{
+                primary: { fontSize: 14, fontWeight: 600 },
+                secondary: { fontSize: 12 },
+              }}
+            />
           </MenuItem>
         </Menu>
       </Stack>
